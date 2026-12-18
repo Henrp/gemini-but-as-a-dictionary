@@ -4,7 +4,7 @@ Highlight text → right-click → ask Claude.
 
 ## Mac app (works in every app)
 
-A menu bar app, like AltTab: no dock icon, starts at login. It is a small native Swift app that does nothing until you press the shortcut. It uses Google's Gemini API (free tier, model `gemini-3.5-flash-lite`), so the Node server isn't needed.
+A menu bar app: no dock icon, starts at login. It is a small native Swift app that does nothing until you press the shortcut. It uses Google's Gemini API (free tier, model `gemini-3.5-flash-lite`), so the Node server isn't needed.
 
 ```sh
 ./mac/build.sh install    # builds, copies to /Applications, launches
