@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Claude Dictionary",
+  "version": "0.1.0",
+  "description": "Highlight text, right-click, ask Claude.",
+  "permissions": ["contextMenus"],
+  "host_permissions": ["http://127.0.0.1:8787/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "css": ["content.css"] }
+  ]
+}

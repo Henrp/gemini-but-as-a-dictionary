@@ -1,0 +1,11 @@
+{
+  "name": "claude-dictionary-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=../.env server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest"
+  }
+}

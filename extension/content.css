@@ -1,0 +1,15 @@
+.cd-popup, .cd-sidebar {
+  font: 14px/1.4 system-ui, sans-serif; color: #222; background: #fff;
+  border: 1px solid #ccc; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+  z-index: 2147483647;
+}
+.cd-popup { position: absolute; width: 360px; padding: 12px; }
+.cd-answer { white-space: pre-wrap; max-height: 240px; overflow-y: auto; margin-bottom: 8px; padding-right: 16px; }
+.cd-close { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 18px; cursor: pointer; }
+.cd-followup input, .cd-sidebar textarea {
+  width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #ccc; border-radius: 4px; font: inherit;
+}
+.cd-sidebar { position: fixed; top: 80px; right: 16px; width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.cd-sidebar textarea { height: 100px; resize: vertical; }
+.cd-quote { font-style: italic; color: #555; max-height: 80px; overflow-y: auto; }
+.cd-sidebar button { padding: 6px; cursor: pointer; }
