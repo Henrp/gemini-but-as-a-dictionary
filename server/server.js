@@ -13,6 +13,7 @@ const SYSTEM =
 
 /** @type {Map<string, import("@anthropic-ai/sdk").default.Beta.BetaMessageParam[]>} */
 const conversations = new Map();
+const MAX_CONVERSATIONS = 50; // oldest are dropped so memory stays flat when running all day
 
 function send(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -50,7 +51,9 @@ async function handlePost(req, res) {
     });
     // Keep the full content (thinking/fallback blocks) so follow-ups replay correctly.
     history.push({ role: "assistant", content: response.content });
+    conversations.delete(id); // re-insert so Map order = least recently used first
     conversations.set(id, history);
+    while (conversations.size > MAX_CONVERSATIONS) conversations.delete(conversations.keys().next().value);
     send(res, 200, { conversationId: id, stopReason: response.stop_reason });
   } catch (err) {
     history.pop();
