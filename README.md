@@ -1,4 +1,4 @@
-# Claude but as a dictionary
+# Gemini but as a dictionary
 
 Highlight text → right-click → ask Claude.
 
