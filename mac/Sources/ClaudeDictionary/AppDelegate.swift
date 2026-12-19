@@ -17,9 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         let search = NSMenuItem(title: "Search with Claude", action: #selector(searchShortcut), keyEquivalent: "d")
-        search.keyEquivalentModifierMask = [.control, .option]
+        search.keyEquivalentModifierMask = [.control, .option, .command]
         let context = NSMenuItem(title: "Search with Claude with More Context", action: #selector(contextShortcut), keyEquivalent: "d")
-        context.keyEquivalentModifierMask = [.control, .option, .shift]
+        context.keyEquivalentModifierMask = [.control, .option, .command, .shift]
         for item in [search, context,
                      .separator(),
                      NSMenuItem(title: "Set API Key…", action: #selector(askForAPIKey), keyEquivalent: ""),
@@ -31,10 +31,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         statusItem.menu = menu
 
-        // ⌃⌥D: explain the highlight. ⌃⌥⇧D: type your own question about it.
+        // ⌃⌥⌘D: explain the highlight. ⌃⌥⌘⇧D: type your own question about it. (Not ⌃⌥D: Rectangle and Magnet use it to snap windows.)
         hotKeys = [
-            HotKey(id: 1, keyCode: kVK_ANSI_D, modifiers: controlKey | optionKey) { [weak self] in self?.lookUp(askImmediately: true) },
-            HotKey(id: 2, keyCode: kVK_ANSI_D, modifiers: controlKey | optionKey | shiftKey) { [weak self] in self?.lookUp(askImmediately: false) },
+            HotKey(id: 1, keyCode: kVK_ANSI_D, modifiers: controlKey | optionKey | cmdKey) { [weak self] in self?.lookUp(askImmediately: true) },
+            HotKey(id: 2, keyCode: kVK_ANSI_D, modifiers: controlKey | optionKey | cmdKey | shiftKey) { [weak self] in self?.lookUp(askImmediately: false) },
         ]
 
         // Right-click → Services → "Search with Claude" in any app.

@@ -14,8 +14,8 @@ First launch asks for a free Gemini API key from https://aistudio.google.com/api
 
 **Privacy:** on Gemini's free tier, Google may use what you send to improve its products. Don't look up text you wouldn't want Google to see.
 
-- **⌃⌥D**: explain the highlighted text.
-- **⌃⌥⇧D**: type your own question about it.
+- **⌃⌥⌘D**: explain the highlighted text.
+- **⌃⌥⌘⇧D**: type your own question about it.
 - **Right-click → Services → Search with Claude**: works without Accessibility. If it's missing, turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services.
 
 Toggle **Launch at Login** from the menu bar icon. `mac/build/ClaudeDictionary.zip` is a copy you can share. It's signed only for your own Mac, so on another Mac you right-click → Open the first time. After a rebuild, macOS may ask for Accessibility access again.

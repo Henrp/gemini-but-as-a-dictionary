@@ -51,9 +51,9 @@ final class PopupModel: ObservableObject {
     }
 }
 
-private struct HeightKey: PreferenceKey {
+private struct ContentHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 private struct VisualEffect: NSViewRepresentable {
@@ -68,9 +68,12 @@ private struct VisualEffect: NSViewRepresentable {
 }
 
 struct PopupView: View {
+    static let maxAnswerHeight: CGFloat = 420
     @ObservedObject var model: PopupModel
+    /// Called with the popup's full height whenever it changes, so the window can grow downward to fit.
+    var onHeightChange: (CGFloat) -> Void = { _ in }
     @FocusState private var fieldFocused: Bool
-    @State private var contentHeight: CGFloat = 0
+    @State private var answerHeight: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -78,21 +81,17 @@ struct PopupView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
 
             if !model.turns.isEmpty || model.loading {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(model.turns) { turn in
-                                turnView(turn).id(turn.id)
-                            }
-                            if model.loading { ProgressView().controlSize(.small) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(GeometryReader { Color.clear.preference(key: HeightKey.self, value: $0.size.height) })
+                        conversation
+                            .background(GeometryReader { Color.clear.preference(key: ContentHeightKey.self, value: $0.size.height) })
                     }
-                    .frame(height: min(max(contentHeight, 16), 360))
-                    .onPreferenceChange(HeightKey.self) { contentHeight = $0 }
+                    // As tall as the answer, up to a limit; past that it scrolls.
+                    .frame(height: min(max(answerHeight, 16), Self.maxAnswerHeight))
+                    .onPreferenceChange(ContentHeightKey.self) { answerHeight = $0 }
                     .onChange(of: model.turns.count) { _ in
                         if let last = model.turns.last { proxy.scrollTo(last.id, anchor: .top) }
                     }
@@ -106,26 +105,45 @@ struct PopupView: View {
                 .onSubmit { model.submitDraft() }
         }
         .padding(14)
-        .frame(width: 380)
+        .frame(width: 380, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true) // take the content's own height, not the window's
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { onHeightChange(geo.size.height) }
+                .onChange(of: geo.size.height) { onHeightChange($0) }
+        })
         .background(VisualEffect())
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { fieldFocused = true }
+    }
+
+    private var conversation: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(model.turns) { turn in
+                turnView(turn).id(turn.id)
+            }
+            if model.loading { ProgressView().controlSize(.small) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private func turnView(_ turn: Turn) -> some View {
         switch turn.role {
         case .user:
-            Text(turn.text).font(.system(size: 12, weight: .semibold))
+            Text(turn.text).font(.system(size: 12, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
         case .assistant:
             Text(turn.text).font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         case .error:
-            Text(turn.text).font(.system(size: 12)).foregroundStyle(.red)
+            Text(turn.text).font(.system(size: 12)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
 /// A floating panel that takes keyboard input without pulling focus away from the app you were in.
-final class PopupPanel: NSPanel, NSWindowDelegate {
+/// It never moves or resizes other windows: it only floats above them, and grows downward as the answer comes in.
+final class PopupPanel: NSPanel {
     private var anchorTop: NSPoint = .zero
 
     init(model: PopupModel, at mouse: NSPoint) {
@@ -133,35 +151,38 @@ final class PopupPanel: NSPanel, NSWindowDelegate {
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isFloatingPanel = true
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
         isReleasedWhenClosed = false
-        delegate = self
-
-        let host = NSHostingController(rootView: PopupView(model: model))
-        host.sizingOptions = [.preferredContentSize]
-        contentViewController = host
-
+        hidesOnDeactivate = false
         anchorTop = NSPoint(x: mouse.x - 20, y: mouse.y - 14)
-        reposition()
+
+        let host = NSHostingController(rootView: PopupView(model: model) { [weak self] height in
+            self?.fit(height: height)
+        })
+        host.sizingOptions = [] // the panel sizes itself in fit(height:)
+        contentViewController = host
+        fit(height: 120)
     }
 
     override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
     override func cancelOperation(_ sender: Any?) { close() } // Esc
+    override func resignKey() { super.resignKey(); close() } // click anywhere else to dismiss
 
-    func windowDidResize(_ notification: Notification) { reposition() }
-    func windowDidResignKey(_ notification: Notification) { close() } // click anywhere else to dismiss
-
-    /// Keep the top-left corner just below the cursor as the popup grows, and keep it on screen.
-    private func reposition() {
+    /// Keep the top-left corner just below the cursor and grow downward. Only if it would run off the
+    /// bottom of the screen does it move up, and it stays within the screen.
+    private func fit(height: CGFloat) {
         let screen = NSScreen.screens.first { NSMouseInRect(anchorTop, $0.frame, false) } ?? NSScreen.main
-        guard let visible = screen?.visibleFrame else { return }
-        let size = frame.size
-        let x = min(max(anchorTop.x, visible.minX + 8), visible.maxX - size.width - 8)
-        let top = min(max(anchorTop.y, visible.minY + size.height + 8), visible.maxY - 8)
-        setFrameTopLeftPoint(NSPoint(x: x, y: top))
+        guard let visible = screen?.visibleFrame, height > 0 else { return }
+        let h = min(ceil(height), visible.height - 16)
+        let width: CGFloat = 380
+        let x = min(max(anchorTop.x, visible.minX + 8), visible.maxX - width - 8)
+        let top = min(max(anchorTop.y, visible.minY + h + 8), visible.maxY - 8)
+        let newFrame = NSRect(x: x, y: top - h, width: width, height: h)
+        if newFrame != frame { setFrame(newFrame, display: true) }
         invalidateShadow()
     }
 }
